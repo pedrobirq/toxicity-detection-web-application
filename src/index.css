@@ -1,16 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Comfortaa", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #fff0f7;
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(255, 105, 180, 0.26) 0%, transparent 42%),
+      radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.28) 0%, transparent 40%),
+      radial-gradient(circle at 50% 85%, rgba(232, 121, 249, 0.22) 0%, transparent 48%),
+      linear-gradient(135deg, #fff0f8 0%, #ffe0f2 48%, #ffd1ec 100%);
+    background-attachment: fixed;
+    color: #4a044e;
+    overflow-x: hidden;
   }
 
   h1, h2, h3, h4 {
@@ -20,4 +27,118 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Glossy Barbie shimmer & glitter animations */
+@keyframes barbie-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes sparkle-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25) rotate(22deg);
+  }
+}
+
+@keyframes sparkle-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(12deg);
+  }
+}
+
+@keyframes adhd-wiggle {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  20% {
+    transform: rotate(-4deg) scale(1.04);
+  }
+  40% {
+    transform: rotate(4deg) scale(1.06);
+  }
+  60% {
+    transform: rotate(-2deg) scale(1.03);
+  }
+  80% {
+    transform: rotate(2deg) scale(1.02);
+  }
+}
+
+@keyframes marquee-glitter {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.barbie-gradient-text {
+  background: linear-gradient(90deg, #db2777, #ec4899, #c026d3, #f43f5e, #db2777);
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: barbie-shimmer 4s ease infinite;
+}
+
+.barbie-glitter-btn {
+  background: linear-gradient(110deg, #ec4899 0%, #f43f5e 35%, #d946ef 70%, #ec4899 100%);
+  background-size: 220% 220%;
+  animation: barbie-shimmer 3.2s ease infinite;
+  box-shadow:
+    0 10px 24px -6px rgba(236, 72, 153, 0.55),
+    inset 0 2px 1px rgba(255, 255, 255, 0.55);
+}
+
+.barbie-card {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  border: 2px solid rgba(244, 114, 182, 0.45);
+  box-shadow:
+    0 12px 32px -12px rgba(219, 39, 119, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.animate-sparkle-twinkle {
+  animation: sparkle-twinkle 2.4s ease-in-out infinite;
+}
+
+.animate-sparkle-float {
+  animation: sparkle-float 4.2s ease-in-out infinite;
+}
+
+.animate-adhd-wiggle:hover {
+  animation: adhd-wiggle 0.55s ease-in-out;
+}
+
+.animate-marquee-glitter {
+  animation: marquee-glitter 18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barbie-gradient-text,
+  .barbie-glitter-btn,
+  .animate-sparkle-twinkle,
+  .animate-sparkle-float,
+  .animate-adhd-wiggle:hover,
+  .animate-marquee-glitter {
+    animation: none !important;
+  }
 }

@@ -1,7 +1,6 @@
 import {
   collection,
   doc,
-  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -15,13 +14,10 @@ import { db, handleFirestoreError, OperationType } from "./firebase";
 import {
   AnalysisResult,
   LabeledSampleRecord,
-  ModelVersionRecord,
   RequestLogRecord,
   ToxicEntity,
-  ToxicityCategory,
 } from "../types/toxicity";
 
-const MODELS_COLLECTION = "models";
 const LOGS_COLLECTION = "request_logs";
 const SAMPLES_COLLECTION = "labeled_samples";
 
@@ -53,38 +49,6 @@ function sanitizeEntitiesForFirestore(
   });
 }
 
-export async function seedDefaultModelIfEmpty(): Promise<void> {
-  try {
-    const snap = await getDocs(query(collection(db, MODELS_COLLECTION), limit(1)));
-    if (!snap.empty) return;
-
-    const defaultId = "rubert-toxic-detector-v1";
-    await setDoc(doc(db, MODELS_COLLECTION, defaultId), {
-      name: "RuBertToxicDetector",
-      version: "v1.0.0",
-      baseModel: "DeepPavlov/rubert-base-cased",
-      epoch: 5,
-      valMacroF1: 0.784,
-      valMicroF1: 0.861,
-      perClassF1: {
-        profanity: 0.912,
-        insult: 0.847,
-        derogation_mockery: 0.695,
-        threat_violence: 0.768,
-        hate_speech: 0.698,
-      },
-      weightsUri: "models/rubert_toxic_detector/best_model.pt",
-      datasetName: "cleaned_deduplicated_dataset.jsonl (6939 примеров)",
-      notes:
-        "Взвешенная агрегация последних 4 слоёв RuBERT + Multi-Sample Dropout (5 веток) + сглаженные веса классов (power=0.35). Значения F1 можно обновить при регистрации нового чекпоинта.",
-      isActive: true,
-      createdAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, MODELS_COLLECTION);
-  }
-}
-
 export async function createRequestLog(
   result: AnalysisResult
 ): Promise<string> {
@@ -94,7 +58,7 @@ export async function createRequestLog(
     await setDoc(doc(db, LOGS_COLLECTION, logId), {
       text: result.text.slice(0, 4000),
       entities: sanitizeEntitiesForFirestore(result.entities, true),
-      engine: result.engine,
+      engine: "fastapi",
       modelVersion: result.modelVersion.slice(0, 80),
       latencyMs: Math.max(0, Math.min(300000, Math.trunc(result.latencyMs))),
       feedbackStatus: "pending",
@@ -135,103 +99,6 @@ export async function submitLogVerdict(
   }
 }
 
-export async function registerModelVersion(input: {
-  name: string;
-  version: string;
-  baseModel: string;
-  epoch: number;
-  valMacroF1: number;
-  valMicroF1: number;
-  perClassF1: Record<ToxicityCategory, number>;
-  weightsUri: string;
-  datasetName: string;
-  notes?: string;
-}): Promise<string> {
-  const modelId = crypto.randomUUID();
-  const path = `${MODELS_COLLECTION}/${modelId}`;
-  try {
-    const payload: Record<string, unknown> = {
-      name: input.name.trim().slice(0, 120),
-      version: input.version.trim().slice(0, 40),
-      baseModel: input.baseModel.trim().slice(0, 120),
-      epoch: Math.max(1, Math.trunc(input.epoch)),
-      valMacroF1: Number(Math.min(1, Math.max(0, input.valMacroF1)).toFixed(4)),
-      valMicroF1: Number(Math.min(1, Math.max(0, input.valMicroF1)).toFixed(4)),
-      perClassF1: input.perClassF1,
-      weightsUri: input.weightsUri.trim().slice(0, 500),
-      datasetName: input.datasetName.trim().slice(0, 160),
-      isActive: true,
-      createdAt: serverTimestamp(),
-    };
-    if (input.notes && input.notes.trim()) {
-      payload.notes = input.notes.trim().slice(0, 1000);
-    }
-    await setDoc(doc(db, MODELS_COLLECTION, modelId), payload);
-    return modelId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
-}
-
-export async function setActiveModelVersion(
-  targetId: string,
-  allModels: ModelVersionRecord[]
-): Promise<void> {
-  try {
-    await Promise.all(
-      allModels.map((m) =>
-        updateDoc(doc(db, MODELS_COLLECTION, m.id), {
-          isActive: m.id === targetId,
-        })
-      )
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `${MODELS_COLLECTION}/${targetId}`);
-  }
-}
-
-export function subscribeModels(
-  onData: (models: ModelVersionRecord[]) => void,
-  onError: (err: Error) => void
-): () => void {
-  const q = query(
-    collection(db, MODELS_COLLECTION),
-    orderBy("createdAt", "desc"),
-    limit(20)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items: ModelVersionRecord[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          name: String(data.name ?? "RuBertToxicDetector"),
-          version: String(data.version ?? "v1.0.0"),
-          baseModel: String(data.baseModel ?? "DeepPavlov/rubert-base-cased"),
-          epoch: Number(data.epoch ?? 1),
-          valMacroF1: Number(data.valMacroF1 ?? 0),
-          valMicroF1: Number(data.valMicroF1 ?? 0),
-          perClassF1: (data.perClassF1 ?? {}) as Record<ToxicityCategory, number>,
-          weightsUri: String(data.weightsUri ?? ""),
-          datasetName: String(data.datasetName ?? ""),
-          notes: typeof data.notes === "string" ? data.notes : undefined,
-          isActive: Boolean(data.isActive),
-          createdAtMs: toMillis(data.createdAt),
-        };
-      });
-      onData(items);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, MODELS_COLLECTION);
-      } catch (wrapped) {
-        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-      }
-    }
-  );
-}
-
 export function subscribeRequestLogs(
   onData: (logs: RequestLogRecord[]) => void,
   onError: (err: Error) => void
@@ -250,7 +117,7 @@ export function subscribeRequestLogs(
           id: d.id,
           text: String(data.text ?? ""),
           entities: Array.isArray(data.entities) ? (data.entities as ToxicEntity[]) : [],
-          engine: data.engine === "fastapi" ? "fastapi" : "gemini-fallback",
+          engine: String(data.engine ?? "fastapi"),
           modelVersion: String(data.modelVersion ?? ""),
           latencyMs: Number(data.latencyMs ?? 0),
           feedbackStatus:

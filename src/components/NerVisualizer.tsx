@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { motion } from "motion/react";
 import { CATEGORY_META, ToxicEntity, ToxicityCategory } from "../types/toxicity";
 
 interface NerVisualizerProps {
@@ -80,8 +81,8 @@ export const NerVisualizer: React.FC<NerVisualizerProps> = ({
   }
 
   return (
-    <div className="text-[17px] leading-[1.95] text-slate-900 whitespace-pre-wrap break-words font-sans">
-      {segments.map((seg) => {
+    <div className="text-[18px] leading-[2.05] text-fuchsia-950 whitespace-pre-wrap break-words font-sans font-medium">
+      {segments.map((seg, segOrder) => {
         if (seg.type === "plain") {
           return <span key={seg.key}>{seg.text}</span>;
         }
@@ -90,8 +91,18 @@ export const NerVisualizer: React.FC<NerVisualizerProps> = ({
         const isSelected = selectedIndex === seg.entityIndex;
 
         return (
-          <mark
+          <motion.mark
             key={seg.key}
+            initial={{ opacity: 0, scale: 0.72, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            whileHover={{ scale: 1.07, rotate: -1 }}
+            whileTap={{ scale: 0.95 }}
+            transition={{
+              type: "spring",
+              stiffness: 420,
+              damping: 18,
+              delay: Math.min(segOrder * 0.04, 0.4),
+            }}
             role={onSelectEntity ? "button" : undefined}
             tabIndex={onSelectEntity ? 0 : undefined}
             onClick={() =>
@@ -105,21 +116,21 @@ export const NerVisualizer: React.FC<NerVisualizerProps> = ({
               }
             }}
             title={`${meta.labelRu} (${seg.entity.category}) [${seg.entity.start}:${seg.entity.end}]`}
-            className={`inline-flex items-baseline gap-1.5 px-1.5 py-0.5 mx-0.5 rounded border-b-2 transition-all duration-150 ${
+            className={`inline-flex items-baseline gap-1.5 px-2 py-0.5 mx-0.5 rounded-lg border-b-2 shadow-xs ${
               meta.bgClass
             } ${meta.borderClass} ${meta.textClass} ${
-              onSelectEntity ? "cursor-pointer hover:brightness-95" : ""
+              onSelectEntity ? "cursor-pointer" : ""
             } ${
               isSelected
-                ? "ring-2 ring-slate-900/80 ring-offset-1"
+                ? "ring-2 ring-fuchsia-700 ring-offset-2 ring-offset-pink-50"
                 : ""
             }`}
           >
-            <span className="font-medium">{seg.text}</span>
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-tight opacity-85 select-none">
+            <span className="font-bold">{seg.text}</span>
+            <span className="text-[11px] font-mono font-bold uppercase tracking-tight opacity-85 select-none">
               {meta.shortTagRu}
             </span>
-          </mark>
+          </motion.mark>
         );
       })}
     </div>

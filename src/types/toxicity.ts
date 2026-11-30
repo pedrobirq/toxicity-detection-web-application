@@ -13,7 +13,7 @@ export interface ToxicEntity {
   confidence?: number;
 }
 
-export type InferenceEngine = "fastapi" | "gemini-fallback";
+export type InferenceEngine = "fastapi";
 export type FeedbackStatus = "pending" | "confirmed" | "rejected";
 
 export interface AnalysisResult {
@@ -29,7 +29,7 @@ export interface RequestLogRecord {
   id: string;
   text: string;
   entities: ToxicEntity[];
-  engine: InferenceEngine;
+  engine: string;
   modelVersion: string;
   latencyMs: number;
   feedbackStatus: FeedbackStatus;
@@ -43,22 +43,6 @@ export interface LabeledSampleRecord {
   verdict: "confirmed" | "rejected";
   sourceLogId: string;
   modelVersion: string;
-  createdAtMs: number;
-}
-
-export interface ModelVersionRecord {
-  id: string;
-  name: string;
-  version: string;
-  baseModel: string;
-  epoch: number;
-  valMacroF1: number;
-  valMicroF1: number;
-  perClassF1: Record<ToxicityCategory, number>;
-  weightsUri: string;
-  datasetName: string;
-  notes?: string;
-  isActive: boolean;
   createdAtMs: number;
 }
 
@@ -86,8 +70,9 @@ export const CATEGORY_META: Record<ToxicityCategory, CategoryMeta> = {
     key: "profanity",
     labelRu: "Ненормативная лексика",
     shortTagRu: "мат",
-    description: "Обсценная лексика, бранные слова и ругательства общего характера без прямой адресации личности.",
-    bgClass: "bg-amber-100/90",
+    description:
+      "Обсценная лексика, бранные слова и ругательства общего характера без прямой адресации личности.",
+    bgClass: "bg-amber-200/90",
     borderClass: "border-amber-600",
     textClass: "text-amber-950",
     swatchHex: "#D97706",
@@ -96,28 +81,31 @@ export const CATEGORY_META: Record<ToxicityCategory, CategoryMeta> = {
     key: "insult",
     labelRu: "Прямое оскорбление",
     shortTagRu: "оскорбление",
-    description: "Прямые оскорбления личности, унижение характера, внешности или интеллекта.",
-    bgClass: "bg-rose-100/90",
-    borderClass: "border-rose-600",
-    textClass: "text-rose-950",
-    swatchHex: "#E11D48",
+    description:
+      "Прямые оскорбления личности, унижение характера, внешности или интеллекта.",
+    bgClass: "bg-pink-200/95",
+    borderClass: "border-pink-600",
+    textClass: "text-pink-950",
+    swatchHex: "#DB2777",
   },
   derogation_mockery: {
     key: "derogation_mockery",
     labelRu: "Насмешка и ярлык",
     shortTagRu: "насмешка",
-    description: "Уничижительные ярлыки, саркастические выражения, язвительное коверкание слов.",
-    bgClass: "bg-violet-100/90",
-    borderClass: "border-violet-600",
-    textClass: "text-violet-950",
-    swatchHex: "#7C3AED",
+    description:
+      "Уничижительные ярлыки, саркастические выражения, язвительное коверкание слов.",
+    bgClass: "bg-purple-200/95",
+    borderClass: "border-purple-600",
+    textClass: "text-purple-950",
+    swatchHex: "#9333EA",
   },
   threat_violence: {
     key: "threat_violence",
     labelRu: "Угроза насилия",
     shortTagRu: "угроза",
-    description: "Угрозы физической расправой, причинением вреда или пожелания смерти.",
-    bgClass: "bg-red-100/95",
+    description:
+      "Угрозы физической расправой, причинением вреда или пожелания смерти.",
+    bgClass: "bg-rose-200/95",
     borderClass: "border-red-600",
     textClass: "text-red-950",
     swatchHex: "#DC2626",
@@ -126,8 +114,9 @@ export const CATEGORY_META: Record<ToxicityCategory, CategoryMeta> = {
     key: "hate_speech",
     labelRu: "Язык вражды",
     shortTagRu: "вражда",
-    description: "Дискриминационные высказывания и ксенофобия по расовому, национальному или гендерному признаку.",
-    bgClass: "bg-orange-100/90",
+    description:
+      "Дискриминационные высказывания и ксенофобия по расовому, национальному или гендерному признаку.",
+    bgClass: "bg-orange-200/95",
     borderClass: "border-orange-600",
     textClass: "text-orange-950",
     swatchHex: "#EA580C",
@@ -136,23 +125,27 @@ export const CATEGORY_META: Record<ToxicityCategory, CategoryMeta> = {
 
 export const DEMO_PRESETS: Array<{ title: string; text: string }> = [
   {
-    title: "Пример из датасета (мат + оскорбление)",
-    text: '" БЛЯДЬ ДАЖЕ ПРИ БРЕЖНЕВЕ ТАКОГО НЕ БЫЛО!!!! ((((( " говно ебаное',
+    title: "Мат + оскорбление (Глэм)",
+    text: "Ой блядь, девочки, это полный пиздец — этот уродливый клоун и говно ебаное чуть не сломал мои розовые ноготочки со стразами!",
   },
   {
-    title: "Угроза насилия",
-    text: "Я убью тебя и всю твою семью",
+    title: "Угроза насилия (Барби-ярость)",
+    text: "Слышь, куколка, ещё раз тронешь мой розовый блеск — я убью тебя и башку тебе разобью нахрен, поняла?!",
   },
   {
-    title: "Язык вражды",
-    text: "Все негры должны быть убиты",
+    title: "Язык вражды (VIP-драма)",
+    text: "Фу, бейби, в наш гламурный розовый клуб этих чурок и негров вообще пускать нельзя, гнать их отсюда надо!",
   },
   {
-    title: "Оскорбление и насмешка",
-    text: "Ну и бред ты несешь, клоун, просто позорище какое-то",
+    title: "Насмешка и ярлыки (Кринж-обзор)",
+    text: "Хи-хи, посмотрите на эту колхозную нищебродку-позорище, нацепила палёные стразы и строит из себя принцессу, тупая овца!",
   },
   {
-    title: "Нейтральный комментарий",
-    text: "Спасибо за подробный разбор задачи, презентация получилась очень понятной.",
+    title: "Оскорбление личности (Бьюти-скандал)",
+    text: "Боже, зайка, ты такой конченый дебил и тупорылый имбецил, даже в розовый солярий нормально записаться не смог!",
+  },
+  {
+    title: "Чистый гламур (Нейтральный)",
+    text: "Девочки, этот розовый блеск для губ с шиммером просто вау, спасибо за супер-милый и полезный обзор!",
   },
 ];

@@ -1,11 +1,14 @@
 import React, { useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
   Code2,
   FileUp,
+  Heart,
   Loader2,
   RotateCcw,
-  Send,
+  Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import {
@@ -18,6 +21,7 @@ import {
 } from "../types/toxicity";
 import { createRequestLog, submitLogVerdict } from "../lib/firestoreRepo";
 import { NerVisualizer } from "./NerVisualizer";
+import { SparkleBurst } from "./BarbieSparkles";
 
 interface AnalyzerViewProps {
   onErrorNotice: (msg: string) => void;
@@ -36,6 +40,7 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
   );
   const [showJson, setShowJson] = useState(false);
   const [jsonlQueue, setJsonlQueue] = useState<Array<{ id: number; text: string }>>([]);
+  const [burstKey, setBurstKey] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -88,11 +93,14 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
 
       const payload = (await response.json()) as AnalysisResult & { error?: string };
       if (!response.ok) {
-        throw new Error(payload.error || "Ошибка сервера при анализе текста.");
+        throw new Error(
+          payload.error || "Ошибка FastAPI-сервера модели при анализе текста."
+        );
       }
 
       setCurrentResult(payload);
       setActiveCategories(new Set(CATEGORY_ORDER));
+      setBurstKey((k) => k + 1);
 
       try {
         const logId = await createRequestLog(payload);
@@ -114,7 +122,7 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Не удалось выполнить запрос."
+        err instanceof Error ? err.message : "Не удалось выполнить запрос к модели."
       );
     } finally {
       setIsAnalyzing(false);
@@ -129,6 +137,7 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
     try {
       await submitLogVerdict(currentLog, verdict);
       setCurrentLog({ ...currentLog, feedbackStatus: verdict });
+      setBurstKey((k) => k + 1);
     } catch (err) {
       onErrorNotice(
         err instanceof Error ? err.message : "Не удалось сохранить оценку в базу."
@@ -197,17 +206,22 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
   return (
     <div className="space-y-8">
       {/* Input Workbench */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+      <motion.section
+        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 280, damping: 22 }}
+        className="barbie-card rounded-3xl p-6 sm:p-7"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              Анализатор токсичных языковых паттернов
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight barbie-gradient-text">
+              Гламурный анализатор токсичности
             </h1>
-            <p className="text-sm text-slate-600 mt-1">
-              Введите комментарий или загрузите файл (`.txt`, `.jsonl`) для NER-разметки спанов по 5 категориям.
+            <p className="text-sm text-fuchsia-900/80 mt-1.5 font-medium">
+              Вставьте комментарий или загрузите `.txt` / `.jsonl` — обученная RuBERT-модель подсветит токсичные спаны по 5 категориям.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <input
               ref={fileInputRef}
               type="file"
@@ -215,15 +229,19 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
               onChange={handleFileUpload}
               className="hidden"
             />
-            <button
+            <motion.button
+              whileHover={{ scale: 1.06, rotate: -2 }}
+              whileTap={{ scale: 0.94 }}
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-pink-900 bg-pink-100 hover:bg-pink-200 border border-pink-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <FileUp className="w-3.5 h-3.5" />
+              <FileUp className="w-3.5 h-3.5 text-pink-600" />
               Загрузить файл
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.06, rotate: 2 }}
+              whileTap={{ scale: 0.94 }}
               type="button"
               onClick={() => {
                 setInputText("");
@@ -232,56 +250,63 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
                 setErrorMessage(null);
                 setJsonlQueue([]);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-fuchsia-800 hover:text-fuchsia-950 bg-white/80 hover:bg-pink-100 border border-pink-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-pink-500" />
               Очистить
-            </button>
+            </motion.button>
           </div>
         </div>
 
-        {/* Preset & Uploaded JSONL sample switcher */}
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-xs font-medium text-slate-500 mr-1">
-            Примеры:
+        {/* Barbie-speak Preset Switcher */}
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <span className="text-xs font-bold text-pink-700 mr-1">
+            Барби-примеры:
           </span>
-          {DEMO_PRESETS.map((preset) => (
-            <button
-              key={preset.title}
-              type="button"
-              onClick={() => {
-                setInputText(preset.text);
-                setErrorMessage(null);
-              }}
-              className={`px-2.5 py-1 text-xs rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                inputText === preset.text
-                  ? "bg-blue-50 border-blue-200 text-blue-800 font-medium"
-                  : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              {preset.title}
-            </button>
-          ))}
+          {DEMO_PRESETS.map((preset) => {
+            const isSelectedPreset = inputText === preset.text;
+            return (
+              <motion.button
+                key={preset.title}
+                type="button"
+                whileHover={{ scale: 1.06, y: -2 }}
+                whileTap={{ scale: 0.93 }}
+                onClick={() => {
+                  setInputText(preset.text);
+                  setErrorMessage(null);
+                }}
+                className={`px-3 py-1.5 text-xs font-bold rounded-xl border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isSelectedPreset
+                    ? "bg-pink-500 border-pink-600 text-white shadow-[0_6px_16px_rgba(236,72,153,0.4)]"
+                    : "bg-pink-50/90 border-pink-200 text-fuchsia-900 hover:bg-pink-100 hover:border-pink-400"
+                }`}
+              >
+                {preset.title}
+              </motion.button>
+            );
+          })}
         </div>
 
         {jsonlQueue.length > 1 && (
-          <div className="flex items-center gap-2 mb-3 overflow-x-auto pb-1">
-            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+          <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
+            <span className="text-xs font-bold text-pink-700 whitespace-nowrap">
               Семплы из файла ({jsonlQueue.length}):
             </span>
             {jsonlQueue.map((item) => (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
                 onClick={() => setInputText(item.text.slice(0, 4000))}
-                className={`px-2.5 py-1 text-xs font-mono rounded border whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1 text-xs font-mono font-bold rounded-lg border-2 whitespace-nowrap shrink-0 cursor-pointer ${
                   inputText === item.text
-                    ? "bg-slate-900 text-white border-slate-900"
-                    : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                    ? "bg-fuchsia-700 text-white border-fuchsia-800"
+                    : "bg-white text-fuchsia-900 border-pink-200 hover:bg-pink-50"
                 }`}
               >
                 #{item.id}
-              </button>
+              </motion.button>
             ))}
           </div>
         )}
@@ -292,57 +317,72 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
           rows={4}
           maxLength={4000}
           placeholder="Вставьте комментарий на русском языке для поиска токсичных фрагментов..."
-          className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-4 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 transition-all"
+          className="w-full rounded-2xl border-2 border-pink-300 bg-pink-50/55 px-4 py-3.5 text-[16px] font-medium text-fuchsia-950 placeholder:text-pink-400 focus:bg-white focus:border-pink-500 focus:outline-none focus:ring-4 focus:ring-pink-400/25 transition-all"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
-          <div className="text-xs text-slate-500 font-mono tabular-nums">
+          <div className="text-xs font-bold text-pink-700 font-mono tabular-nums">
             {inputText.length} / 4000 символов
           </div>
 
-          <button
+          <motion.button
             type="button"
             disabled={isAnalyzing || !inputText.trim()}
+            whileHover={{ scale: 1.05, rotate: -1 }}
+            whileTap={{ scale: 0.94, rotate: 1 }}
             onClick={() => runAnalysis()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="barbie-glitter-btn inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold text-white disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isAnalyzing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Анализируем текст...
+                Сканируем блёстками...
               </>
             ) : (
               <>
-                <Send className="w-4 h-4" />
+                <Wand2 className="w-4 h-4" />
                 Анализировать текст
               </>
             )}
-          </button>
+          </motion.button>
         </div>
 
-        {errorMessage && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {errorMessage}
-          </div>
-        )}
-      </section>
+        <AnimatePresence>
+          {errorMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="mt-4 rounded-2xl border-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900"
+            >
+              {errorMessage}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.section>
 
       {/* NER Visualization & Feedback Result */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <motion.section
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 260, damping: 24, delay: 0.06 }}
+        className="relative barbie-card rounded-3xl p-6 sm:p-7"
+      >
+        <SparkleBurst burstKey={burstKey} />
+
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-pink-200/80">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-fuchsia-950 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-pink-500 animate-sparkle-twinkle" />
               Результат NER-разметки
             </h2>
             {currentResult && (
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="flex items-center gap-2 text-xs font-semibold text-pink-800">
                 <span aria-hidden="true">·</span>
                 <span>
-                  Движок:{" "}
-                  <strong className="font-medium text-slate-700">
-                    {currentResult.engine === "fastapi"
-                      ? "Python FastAPI (RuBERT)"
-                      : "Демо-резерв (Gemini)"}
+                  Модель:{" "}
+                  <strong className="font-bold text-fuchsia-950">
+                    FastAPI ({currentResult.modelVersion})
                   </strong>
                 </span>
                 <span aria-hidden="true">·</span>
@@ -358,61 +398,73 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
           </div>
 
           {currentResult && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
               onClick={() => setShowJson((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-pink-900 bg-pink-100 hover:bg-pink-200 border border-pink-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Code2 className="w-3.5 h-3.5" />
+              <Code2 className="w-3.5 h-3.5 text-pink-600" />
               {showJson ? "Скрыть JSON" : "Показать JSON"}
-            </button>
+            </motion.button>
           )}
         </div>
 
         {/* Category Filter Legend */}
-        <div className="flex flex-wrap items-center gap-2 py-4 border-b border-slate-100">
+        <div className="flex flex-wrap items-center gap-2.5 py-4 border-b border-pink-200/60">
           {CATEGORY_ORDER.map((cat) => {
             const meta = CATEGORY_META[cat];
             const isActive = activeCategories.has(cat);
             const count = categoryCounts[cat];
 
             return (
-              <button
+              <motion.button
                 key={cat}
                 type="button"
+                whileHover={{ scale: 1.06, rotate: -1 }}
+                whileTap={{ scale: 0.93 }}
                 onClick={() => toggleCategory(cat)}
                 title={meta.description}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? `${meta.bgClass} ${meta.borderClass} ${meta.textClass}`
-                    : "bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-600"
+                    ? `${meta.bgClass} ${meta.borderClass} ${meta.textClass} shadow-xs`
+                    : "bg-white/70 border-pink-200 text-pink-400 hover:text-pink-700"
                 }`}
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-xs shrink-0"
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{
-                    backgroundColor: isActive ? meta.swatchHex : "#CBD5E1",
+                    backgroundColor: isActive ? meta.swatchHex : "#F9A8D4",
                   }}
                 />
                 <span>{meta.labelRu}</span>
-                <span className="font-mono tabular-nums opacity-75">
+                <span className="font-mono tabular-nums opacity-85">
                   {count}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
 
         {/* Main Highlight Canvas */}
-        <div className="py-6 min-h-[140px]">
+        <div className="py-6 min-h-[150px]">
           {isAnalyzing ? (
-            <div className="space-y-3 animate-pulse">
-              <div className="h-5 bg-slate-100 rounded w-3/4" />
-              <div className="h-5 bg-slate-100 rounded w-1/2" />
+            <div className="space-y-3">
+              <motion.div
+                animate={{ opacity: [0.45, 1, 0.45], scaleX: [0.97, 1, 0.97] }}
+                transition={{ duration: 0.9, repeat: Infinity }}
+                className="h-6 bg-pink-200/80 rounded-xl w-3/4 origin-left"
+              />
+              <motion.div
+                animate={{ opacity: [0.45, 1, 0.45], scaleX: [0.95, 1, 0.95] }}
+                transition={{ duration: 0.9, delay: 0.15, repeat: Infinity }}
+                className="h-6 bg-fuchsia-200/80 rounded-xl w-1/2 origin-left"
+              />
             </div>
           ) : currentResult ? (
             <div className="space-y-5">
-              <div className="rounded-lg border border-slate-200 bg-slate-50/40 p-5">
+              <div className="rounded-2xl border-2 border-pink-200 bg-pink-50/70 p-5">
                 <NerVisualizer
                   text={currentResult.text}
                   entities={currentResult.entities}
@@ -423,53 +475,61 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
               </div>
 
               {currentResult.entities.length === 0 ? (
-                <p className="text-sm text-slate-600">
-                  Токсичных языковых паттернов не обнаружено. Комментарий классифицирован как нейтральный.
+                <p className="text-sm font-semibold text-fuchsia-900">
+                  Токсичных языковых паттернов не обнаружено — чистый розовый гламур!
                 </p>
               ) : (
-                <div className="space-y-3">
-                  {selectedEntity && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-sm">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="font-semibold text-slate-900">
-                          «{selectedEntity.span}»
-                        </span>
-                        <span className="text-slate-400" aria-hidden="true">
-                          /
-                        </span>
-                        <span className="text-slate-700">
-                          {CATEGORY_META[selectedEntity.category].labelRu} (
-                          <code className="font-mono text-xs">
-                            {selectedEntity.category}
-                          </code>
-                          )
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-4 text-xs font-mono tabular-nums text-slate-600">
-                        <span>
-                          смещение: [{selectedEntity.start}:{selectedEntity.end}]
-                        </span>
-                        {typeof selectedEntity.confidence === "number" && (
-                          <span>
-                            уверенность: {(selectedEntity.confidence * 100).toFixed(1)}%
+                <div className="space-y-4">
+                  <AnimatePresence>
+                    {selectedEntity && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                        className="rounded-2xl border-2 border-pink-300 bg-pink-100/70 px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-sm"
+                      >
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="font-extrabold text-fuchsia-950">
+                            «{selectedEntity.span}»
                           </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                          <span className="text-pink-400" aria-hidden="true">
+                            /
+                          </span>
+                          <span className="font-semibold text-fuchsia-900">
+                            {CATEGORY_META[selectedEntity.category].labelRu} (
+                            <code className="font-mono text-xs">
+                              {selectedEntity.category}
+                            </code>
+                            )
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-4 text-xs font-mono font-bold tabular-nums text-pink-900">
+                          <span>
+                            смещение: [{selectedEntity.start}:{selectedEntity.end}]
+                          </span>
+                          {typeof selectedEntity.confidence === "number" && (
+                            <span>
+                              уверенность:{" "}
+                              {(selectedEntity.confidence * 100).toFixed(1)}%
+                            </span>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   {/* Compact spans summary list */}
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto rounded-2xl border border-pink-200 bg-white/75">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500 font-medium">
-                          <th className="py-2 pr-4">Фрагмент (span)</th>
-                          <th className="py-2 px-4">Категория</th>
-                          <th className="py-2 px-4 text-right">Индексы</th>
-                          <th className="py-2 pl-4 text-right">Уверенность</th>
+                        <tr className="border-b border-pink-200 bg-pink-50/90 text-pink-800 font-bold">
+                          <th className="py-2.5 px-4">Фрагмент (span)</th>
+                          <th className="py-2.5 px-4">Категория</th>
+                          <th className="py-2.5 px-4 text-right">Индексы</th>
+                          <th className="py-2.5 px-4 text-right">Уверенность</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-pink-100">
                         {currentResult.entities.map((ent, idx) => {
                           const meta = CATEGORY_META[ent.category];
                           const isSelected = selectedSpanIdx === idx;
@@ -481,27 +541,27 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
                               }
                               className={`cursor-pointer transition-colors ${
                                 isSelected
-                                  ? "bg-blue-50/70"
-                                  : "hover:bg-slate-50"
+                                  ? "bg-pink-100/90"
+                                  : "hover:bg-pink-50/70"
                               }`}
                             >
-                              <td className="py-2.5 pr-4 font-medium text-slate-900">
+                              <td className="py-2.5 px-4 font-bold text-fuchsia-950">
                                 <span
-                                  className={`inline-block px-1.5 py-0.5 rounded border-b ${meta.bgClass} ${meta.borderClass} ${meta.textClass}`}
+                                  className={`inline-block px-2 py-0.5 rounded-md border-b-2 ${meta.bgClass} ${meta.borderClass} ${meta.textClass}`}
                                 >
                                   {ent.span}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-4 text-slate-700">
+                              <td className="py-2.5 px-4 font-semibold text-fuchsia-900">
                                 {meta.labelRu}{" "}
-                                <span className="font-mono text-slate-400">
+                                <span className="font-mono text-pink-500">
                                   ({ent.category})
                                 </span>
                               </td>
-                              <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600">
+                              <td className="py-2.5 px-4 text-right font-mono tabular-nums text-fuchsia-800">
                                 [{ent.start}:{ent.end}]
                               </td>
-                              <td className="py-2.5 pl-4 text-right font-mono tabular-nums text-slate-700">
+                              <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums text-fuchsia-950">
                                 {typeof ent.confidence === "number"
                                   ? `${(ent.confidence * 100).toFixed(1)}%`
                                   : "—"}
@@ -516,7 +576,7 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
               )}
 
               {showJson && (
-                <div className="rounded-lg border border-slate-200 bg-slate-900 text-slate-100 p-4 overflow-x-auto">
+                <div className="rounded-2xl border-2 border-pink-300 bg-fuchsia-950 text-pink-100 p-4 overflow-x-auto">
                   <pre className="text-xs font-mono leading-relaxed">
                     {JSON.stringify(
                       {
@@ -532,22 +592,31 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
               )}
             </div>
           ) : (
-            <div className="text-center py-8 text-sm text-slate-500">
-              Нажмите <strong className="text-slate-700">«Анализировать текст»</strong>, чтобы увидеть подсветку токсичных спанов и сохранить лог в базу данных.
+            <div className="text-center py-8 space-y-2">
+              <motion.div
+                animate={{ y: [0, -6, 0], rotate: [-5, 5, -5] }}
+                transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+                className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-pink-100 border-2 border-pink-300 text-pink-500"
+              >
+                <Heart className="w-6 h-6 fill-pink-400" />
+              </motion.div>
+              <p className="text-sm font-semibold text-fuchsia-900/80">
+                Нажмите <strong className="text-pink-700">«Анализировать текст»</strong>, чтобы запустить дообученную FastAPI-модель и увидеть NER-подсветку.
+              </p>
             </div>
           )}
         </div>
 
         {/* Feedback / Active Learning Footer */}
         {currentResult && (
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
-            <div className="text-sm text-slate-600">
+          <div className="pt-4 border-t-2 border-pink-200/80 flex flex-wrap items-center justify-between gap-4">
+            <div className="text-sm font-semibold text-fuchsia-900">
               {currentLog?.feedbackStatus === "confirmed" ? (
-                <span className="font-medium text-emerald-700">
-                  Разметка подтверждена и сохранена в датасет для дообучения.
+                <span className="font-bold text-emerald-700">
+                  Разметка подтверждена и сохранена в датасет для дообучения!
                 </span>
               ) : currentLog?.feedbackStatus === "rejected" ? (
-                <span className="font-medium text-rose-700">
+                <span className="font-bold text-rose-700">
                   Разметка отмечена как ошибочная и зафиксирована в базе.
                 </span>
               ) : (
@@ -558,45 +627,49 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({ onErrorNotice }) => 
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.06, rotate: -1 }}
+                whileTap={{ scale: 0.93 }}
                 disabled={
                   !currentLog ||
                   currentLog.feedbackStatus !== "pending" ||
                   isSavingVerdict
                 }
                 onClick={() => handleVerdict("confirmed")}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   currentLog?.feedbackStatus === "confirmed"
-                    ? "bg-emerald-600 text-white border-emerald-600"
-                    : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    ? "bg-emerald-600 text-white border-emerald-700"
+                    : "bg-white text-emerald-800 border-emerald-400 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 }`}
               >
                 <Check className="w-3.5 h-3.5" />
                 Подтвердить разметку
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.06, rotate: 1 }}
+                whileTap={{ scale: 0.93 }}
                 disabled={
                   !currentLog ||
                   currentLog.feedbackStatus !== "pending" ||
                   isSavingVerdict
                 }
                 onClick={() => handleVerdict("rejected")}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   currentLog?.feedbackStatus === "rejected"
-                    ? "bg-rose-600 text-white border-rose-600"
-                    : "bg-white text-rose-700 border-rose-300 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    ? "bg-rose-600 text-white border-rose-700"
+                    : "bg-white text-rose-800 border-rose-400 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 }`}
               >
                 <X className="w-3.5 h-3.5" />
                 Отклонить
-              </button>
+              </motion.button>
             </div>
           </div>
         )}
-      </section>
+      </motion.section>
     </div>
   );
 };
